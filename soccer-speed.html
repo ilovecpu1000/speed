@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Soccer Ball Speed Meter</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #0a0a1a;
+  color: #fff;
+  overflow-x: hidden;
+  min-height: 100vh;
+  touch-action: manipulation;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #1a1a3e, #0d0d2b);
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.header h1 {
+  font-size: 18px;
+  background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.lang-btn {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.video-container {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  background: #000;
+}
+
+video, .video-container canvas {
+  width: 100%;
+  display: block;
+}
+
+#overlayCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#calibCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  z-index: 10;
+  display: none;
+}
+
+.speed-display {
+  text-align: center;
+  padding: 20px;
+  background: linear-gradient(180deg, rgba(0,0,0,0.8), rgba(10,10,26,1));
+}
+
+.speed-value {
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1;
+  background: linear-gradient(90deg, #00ff88, #00d4ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  transition: all 0.2s;
+}
+
+.speed-unit {
+  font-size: 20px;
+  color: #888;
+  margin-top: 4px;
+}
+
+.status-bar {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px;
+  font-size: 13px;
+  color: #aaa;
+}
+
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.dot-green { background: #00ff88; box-shadow: 0 0 6px #00ff88; }
+.dot-red { background: #ff4444; box-shadow: 0 0 6px #ff4444; }
+.dot-yellow { background: #ffaa00; box-shadow: 0 0 6px #ffaa00; }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  justify-content: center;
+}
+
+.btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+  color: #fff;
+}
+
+.btn-secondary {
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.2);
+}
+
+.btn-danger {
+  background: rgba(255,68,68,0.2);
+  color: #ff6666;
+  border: 1px solid rgba(255,68,68,0.3);
+}
+
+.btn:active { transform: scale(0.95); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.panel {
+  margin: 12px 16px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 16px;
+  padding: 16px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+.panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #aaa;
+}
+
+.calib-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.calib-info input {
+  width: 80px;
+  padding: 8px;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 8px;
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+}
+
+.sensitivity-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.sensitivity-control input[type=range] {
+  flex: 1;
+  accent-color: #00d4ff;
+}
+
+.sensitivity-control label {
+  font-size: 13px;
+  color: #aaa;
+  min-width: 80px;
+}
+
+.history-list {
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  font-size: 14px;
+}
+
+.history-speed {
+  font-weight: 700;
+  color: #00d4ff;
+  font-size: 16px;
+}
+
+.history-time {
+  color: #666;
+  font-size: 12px;
+}
+
+.stats-row {
+  display: flex;
+  justify-content: space-around;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  margin-bottom: 8px;
+}
+
+.stat-item {
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: #888;
+  margin-top: 2px;
+}
+
+.stat-max { color: #ff4488; }
+.stat-avg { color: #00d4ff; }
+.stat-count { color: #00ff88; }
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.replay-controls input[type=range] {
+  flex: 1;
+  accent-color: #7b2ff7;
+}
+
+.replay-speed-label {
+  font-size: 13px;
+  color: #aaa;
+  min-width: 40px;
+  text-align: center;
+}
+
+.tab-bar {
+  display: flex;
+  gap: 0;
+  margin: 12px 16px 0;
+  background: rgba(255,255,255,0.05);
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+}
+
+.tab {
+  flex: 1;
+  padding: 10px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #888;
+  transition: all 0.2s;
+  border-bottom: 2px solid transparent;
+}
+
+.tab.active {
+  color: #fff;
+  background: rgba(255,255,255,0.08);
+  border-bottom-color: #00d4ff;
+}
+
+.tab-content {
+  margin: 0 16px 12px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 0 0 16px 16px;
+  padding: 16px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-top: none;
+  display: none;
+}
+
+.tab-content.active { display: block; }
+
+.color-picker-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.color-swatch {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  border: 2px solid rgba(255,255,255,0.3);
+  cursor: pointer;
+}
+
+.hidden { display: none !important; }
+
+#replayCanvas {
+  width: 100%;
+  border-radius: 12px;
+  background: #000;
+}
+
+.toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: rgba(0,212,255,0.9);
+  color: #000;
+  padding: 12px 24px;
+  border-radius: 30px;
+  font-weight: 600;
+  font-size: 14px;
+  transition: transform 0.3s ease;
+  z-index: 100;
+}
+
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+@media (min-width: 768px) {
+  .video-container { border-radius: 16px; overflow: hidden; margin-top: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1 id="titleText">⚽ 축구공 스피드건</h1>
+  <button class="lang-btn" onclick="toggleLang()" id="langBtn">EN</button>
+</div>
+
+<div class="video-container" id="videoContainer">
+  <video id="video" playsinline autoplay muted></video>
+  <canvas id="processCanvas" style="display:none"></canvas>
+  <canvas id="overlayCanvas"></canvas>
+  <canvas id="calibCanvas"></canvas>
+</div>
+
+<div class="speed-display">
+  <div class="speed-value" id="speedValue">0</div>
+  <div class="speed-unit" id="speedUnit">km/h</div>
+</div>
+
+<div class="status-bar">
+  <span><span class="status-dot" id="camDot"></span><span id="camStatus">카메라 대기</span></span>
+  <span><span class="status-dot" id="calibDot"></span><span id="calibStatus">미보정</span></span>
+  <span><span class="status-dot" id="detectDot"></span><span id="detectStatus">감지 대기</span></span>
+</div>
+
+<div class="controls">
+  <button class="btn btn-primary" id="startBtn" onclick="startCamera()">
+    <span id="startBtnText">📷 카메라 시작</span>
+  </button>
+  <button class="btn btn-secondary" id="calibBtn" onclick="startCalibration()" disabled>
+    <span id="calibBtnText">📏 캘리브레이션</span>
+  </button>
+  <button class="btn btn-secondary" id="detectBtn" onclick="toggleDetection()" disabled>
+    <span id="detectBtnText">🎯 감지 시작</span>
+  </button>
+</div>
+
+<div class="tab-bar">
+  <div class="tab active" data-tab="settings" onclick="switchTab('settings')" id="tabSettings">설정</div>
+  <div class="tab" data-tab="replay" onclick="switchTab('replay')" id="tabReplay">슬로모션</div>
+  <div class="tab" data-tab="history" onclick="switchTab('history')" id="tabHistory">기록</div>
+</div>
+
+<div class="tab-content active" id="content-settings">
+  <div class="panel-title" id="settingsTitle">감지 설정</div>
+  <div class="sensitivity-control">
+    <label id="sensLabel">감도</label>
+    <input type="range" id="sensitivity" min="5" max="80" value="30">
+    <span id="sensValue">30</span>
+  </div>
+  <div class="sensitivity-control">
+    <label id="minAreaLabel">최소 크기</label>
+    <input type="range" id="minArea" min="50" max="2000" value="200">
+    <span id="minAreaValue">200</span>
+  </div>
+  <div class="sensitivity-control">
+    <label id="fpsLabel">처리 FPS</label>
+    <input type="range" id="targetFps" min="10" max="60" value="30">
+    <span id="fpsValue">30</span>
+  </div>
+  <div style="margin-top:14px">
+    <div class="panel-title" id="ballColorTitle">공 색상 필터 (선택)</div>
+    <div class="color-picker-row">
+      <label style="font-size:13px;color:#aaa" id="colorModeLabel">색상 필터:</label>
+      <select id="colorMode" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:6px 10px;border-radius:8px;font-size:13px">
+        <option value="none" id="optNone">없음 (움직임만)</option>
+        <option value="white" id="optWhite">흰색 공</option>
+        <option value="yellow" id="optYellow">노란색 공</option>
+        <option value="orange" id="optOrange">주황색 공</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="tab-content" id="content-replay">
+  <div class="panel-title" id="replayTitle">슬로모션 리플레이</div>
+  <canvas id="replayCanvas" width="320" height="240"></canvas>
+  <div class="replay-controls">
+    <button class="btn btn-secondary" id="replayPlayBtn" onclick="playReplay()" disabled>▶</button>
+    <input type="range" id="replaySlider" min="0" max="100" value="0" disabled>
+    <span class="replay-speed-label">x<span id="replaySpeedLabel">0.25</span></span>
+  </div>
+  <div class="replay-controls">
+    <label style="font-size:13px;color:#aaa" id="replaySpeedText">재생 속도:</label>
+    <input type="range" id="replaySpeed" min="5" max="100" value="25">
+  </div>
+  <p style="font-size:12px;color:#666;margin-top:8px" id="replayHint">감지 중 자동으로 프레임이 녹화됩니다. 공이 감지되면 최근 프레임을 슬로모션으로 볼 수 있습니다.</p>
+</div>
+
+<div class="tab-content" id="content-history">
+  <div class="panel-title" id="historyTitle">측정 기록</div>
+  <div class="stats-row">
+    <div class="stat-item">
+      <div class="stat-value stat-max" id="statMax">-</div>
+      <div class="stat-label" id="statMaxLabel">최고 속도</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value stat-avg" id="statAvg">-</div>
+      <div class="stat-label" id="statAvgLabel">평균 속도</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value stat-count" id="statCount">0</div>
+      <div class="stat-label" id="statCountLabel">측정 횟수</div>
+    </div>
+  </div>
+  <div class="history-list" id="historyList"></div>
+  <div style="text-align:center;margin-top:12px">
+    <button class="btn btn-danger" onclick="clearHistory()" id="clearHistBtn">🗑 기록 삭제</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== i18n =====
+let lang = 'ko';
+const i18n = {
+  ko: {
+    title: '⚽ 축구공 스피드건',
+    startCam: '📷 카메라 시작',
+    stopCam: '⏹ 카메라 정지',
+    calib: '📏 캘리브레이션',
+    startDetect: '🎯 감지 시작',
+    stopDetect: '⏹ 감지 정지',
+    camWait: '카메라 대기',
+    camOn: '카메라 활성',
+    camOff: '카메라 꺼짐',
+    calibNone: '미보정',
+    calibDone: '보정 완료',
+    detectWait: '감지 대기',
+    detectOn: '감지 중',
+    tabSettings: '설정',
+    tabReplay: '슬로모션',
+    tabHistory: '기록',
+    settingsTitle: '감지 설정',
+    sens: '감도',
+    minSize: '최소 크기',
+    fps: '처리 FPS',
+    ballColor: '공 색상 필터 (선택)',
+    colorFilter: '색상 필터:',
+    optNone: '없음 (움직임만)',
+    optWhite: '흰색 공',
+    optYellow: '노란색 공',
+    optOrange: '주황색 공',
+    replayTitle: '슬로모션 리플레이',
+    replaySpeed: '재생 속도:',
+    replayHint: '감지 중 자동으로 프레임이 녹화됩니다. 공이 감지되면 최근 프레임을 슬로모션으로 볼 수 있습니다.',
+    historyTitle: '측정 기록',
+    maxSpeed: '최고 속도',
+    avgSpeed: '평균 속도',
+    count: '측정 횟수',
+    clearHist: '🗑 기록 삭제',
+    calibMsg1: '화면에서 기준 거리의 시작점을 터치하세요',
+    calibMsg2: '끝점을 터치하세요',
+    calibMsg3: '실제 거리를 입력하세요 (미터):',
+    calibOk: '캘리브레이션 완료!',
+    toast_record: '속도 기록됨!',
+    toast_cleared: '기록이 삭제되었습니다',
+    toast_camErr: '카메라 접근 실패',
+    noRecords: '측정 기록이 없습니다',
+  },
+  en: {
+    title: '⚽ Soccer Speed Gun',
+    startCam: '📷 Start Camera',
+    stopCam: '⏹ Stop Camera',
+    calib: '📏 Calibrate',
+    startDetect: '🎯 Start Detection',
+    stopDetect: '⏹ Stop Detection',
+    camWait: 'Camera standby',
+    camOn: 'Camera active',
+    camOff: 'Camera off',
+    calibNone: 'Not calibrated',
+    calibDone: 'Calibrated',
+    detectWait: 'Detection standby',
+    detectOn: 'Detecting',
+    tabSettings: 'Settings',
+    tabReplay: 'Slo-Mo',
+    tabHistory: 'History',
+    settingsTitle: 'Detection Settings',
+    sens: 'Sensitivity',
+    minSize: 'Min Size',
+    fps: 'Process FPS',
+    ballColor: 'Ball Color Filter (optional)',
+    colorFilter: 'Color filter:',
+    optNone: 'None (motion only)',
+    optWhite: 'White ball',
+    optYellow: 'Yellow ball',
+    optOrange: 'Orange ball',
+    replayTitle: 'Slow-Motion Replay',
+    replaySpeed: 'Playback speed:',
+    replayHint: 'Frames are recorded during detection. When a ball is detected, you can review recent frames in slow motion.',
+    historyTitle: 'Measurement History',
+    maxSpeed: 'Max Speed',
+    avgSpeed: 'Avg Speed',
+    count: 'Measurements',
+    clearHist: '🗑 Clear History',
+    calibMsg1: 'Tap the start point of your reference distance',
+    calibMsg2: 'Tap the end point',
+    calibMsg3: 'Enter real distance (meters):',
+    calibOk: 'Calibration complete!',
+    toast_record: 'Speed recorded!',
+    toast_cleared: 'History cleared',
+    toast_camErr: 'Camera access failed',
+    noRecords: 'No records yet',
+  }
+};
+
+function t(key) { return i18n[lang][key] || key; }
+
+function toggleLang() {
+  lang = lang === 'ko' ? 'en' : 'ko';
+  document.getElementById('langBtn').textContent = lang === 'ko' ? 'EN' : '한';
+  updateUI();
+}
+
+function updateUI() {
+  document.getElementById('titleText').textContent = t('title');
+  document.getElementById('startBtnText').textContent = cameraOn ? t('stopCam') : t('startCam');
+  document.getElementById('calibBtnText').textContent = t('calib');
+  document.getElementById('detectBtnText').textContent = detecting ? t('stopDetect') : t('startDetect');
+  document.getElementById('tabSettings').textContent = t('tabSettings');
+  document.getElementById('tabReplay').textContent = t('tabReplay');
+  document.getElementById('tabHistory').textContent = t('tabHistory');
+  document.getElementById('settingsTitle').textContent = t('settingsTitle');
+  document.getElementById('sensLabel').textContent = t('sens');
+  document.getElementById('minAreaLabel').textContent = t('minSize');
+  document.getElementById('fpsLabel').textContent = t('fps');
+  document.getElementById('ballColorTitle').textContent = t('ballColor');
+  document.getElementById('colorModeLabel').textContent = t('colorFilter');
+  document.getElementById('optNone').textContent = t('optNone');
+  document.getElementById('optWhite').textContent = t('optWhite');
+  document.getElementById('optYellow').textContent = t('optYellow');
+  document.getElementById('optOrange').textContent = t('optOrange');
+  document.getElementById('replayTitle').textContent = t('replayTitle');
+  document.getElementById('replaySpeedText').textContent = t('replaySpeed');
+  document.getElementById('replayHint').textContent = t('replayHint');
+  document.getElementById('historyTitle').textContent = t('historyTitle');
+  document.getElementById('statMaxLabel').textContent = t('maxSpeed');
+  document.getElementById('statAvgLabel').textContent = t('avgSpeed');
+  document.getElementById('statCountLabel').textContent = t('count');
+  document.getElementById('clearHistBtn').textContent = t('clearHist');
+  updateStatusBar();
+}
+
+// ===== State =====
+let cameraOn = false;
+let detecting = false;
+let stream = null;
+const video = document.getElementById('video');
+const processCanvas = document.getElementById('processCanvas');
+const processCtx = processCanvas.getContext('2d', { willReadFrequently: true });
+const overlayCanvas = document.getElementById('overlayCanvas');
+const overlayCtx = overlayCanvas.getContext('2d');
+const calibCanvas = document.getElementById('calibCanvas');
+const calibCtx = calibCanvas.getContext('2d');
+
+let prevFrame = null;
+let prevBallPos = null;
+let prevTime = null;
+let pixelsPerMeter = null;
+let calibPoints = [];
+let calibrating = false;
+let animId = null;
+
+// Replay buffer
+const replayBuffer = [];
+const MAX_REPLAY_FRAMES = 150;
+let replayPlaying = false;
+let replayIdx = 0;
+
+// History
+let history = [];
+try { history = JSON.parse(localStorage.getItem('soccerSpeedHistory') || '[]'); } catch(e) {}
+
+// Smooth speed display
+let displaySpeed = 0;
+let lastRecordedSpeed = 0;
+let speedDecayTimer = null;
+
+// ===== Camera =====
+async function startCamera() {
+  if (cameraOn) {
+    stopCamera();
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: 'environment',
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 60, min: 30 }
+      },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+
+    setTimeout(() => {
+      processCanvas.width = video.videoWidth;
+      processCanvas.height = video.videoHeight;
+      overlayCanvas.width = video.videoWidth;
+      overlayCanvas.height = video.videoHeight;
+      calibCanvas.width = video.videoWidth;
+      calibCanvas.height = video.videoHeight;
+    }, 300);
+
+    cameraOn = true;
+    document.getElementById('calibBtn').disabled = false;
+    document.getElementById('detectBtn').disabled = false;
+    updateUI();
+    updateStatusBar();
+  } catch(e) {
+    showToast(t('toast_camErr'));
+    console.error(e);
+  }
+}
+
+function stopCamera() {
+  if (detecting) toggleDetection();
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  video.srcObject = null;
+  cameraOn = false;
+  document.getElementById('calibBtn').disabled = true;
+  document.getElementById('detectBtn').disabled = true;
+  overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  updateUI();
+  updateStatusBar();
+}
+
+// ===== Calibration =====
+function startCalibration() {
+  if (!cameraOn) return;
+  calibrating = true;
+  calibPoints = [];
+  calibCanvas.style.display = 'block';
+  calibCtx.clearRect(0, 0, calibCanvas.width, calibCanvas.height);
+  showToast(t('calibMsg1'));
+
+  calibCanvas.ontouchstart = calibCanvas.onclick = function(e) {
+    e.preventDefault();
+    const rect = calibCanvas.getBoundingClientRect();
+    const scaleX = calibCanvas.width / rect.width;
+    const scaleY = calibCanvas.height / rect.height;
+    let cx, cy;
+    if (e.touches) {
+      cx = (e.touches[0].clientX - rect.left) * scaleX;
+      cy = (e.touches[0].clientY - rect.top) * scaleY;
+    } else {
+      cx = (e.clientX - rect.left) * scaleX;
+      cy = (e.clientY - rect.top) * scaleY;
+    }
+    calibPoints.push({ x: cx, y: cy });
+
+    // Draw point
+    calibCtx.fillStyle = '#00ff88';
+    calibCtx.beginPath();
+    calibCtx.arc(cx, cy, 10, 0, Math.PI * 2);
+    calibCtx.fill();
+
+    if (calibPoints.length === 1) {
+      showToast(t('calibMsg2'));
+    } else if (calibPoints.length === 2) {
+      // Draw line
+      calibCtx.strokeStyle = '#00ff88';
+      calibCtx.lineWidth = 3;
+      calibCtx.setLineDash([10, 5]);
+      calibCtx.beginPath();
+      calibCtx.moveTo(calibPoints[0].x, calibPoints[0].y);
+      calibCtx.lineTo(calibPoints[1].x, calibPoints[1].y);
+      calibCtx.stroke();
+      calibCtx.setLineDash([]);
+
+      // Calculate pixel distance
+      const dx = calibPoints[1].x - calibPoints[0].x;
+      const dy = calibPoints[1].y - calibPoints[0].y;
+      const pixelDist = Math.sqrt(dx * dx + dy * dy);
+
+      // Ask for real distance
+      const realDist = prompt(t('calibMsg3'), '1.0');
+      if (realDist && parseFloat(realDist) > 0) {
+        pixelsPerMeter = pixelDist / parseFloat(realDist);
+        showToast(t('calibOk') + ` (${pixelsPerMeter.toFixed(1)} px/m)`);
+      }
+
+      calibrating = false;
+      calibCanvas.style.display = 'none';
+      calibCanvas.ontouchstart = null;
+      calibCanvas.onclick = null;
+      updateStatusBar();
+    }
+  };
+}
+
+// ===== Detection =====
+function toggleDetection() {
+  if (!cameraOn) return;
+  detecting = !detecting;
+  if (detecting) {
+    prevFrame = null;
+    prevBallPos = null;
+    prevTime = null;
+    processFrame();
+  } else {
+    if (animId) cancelAnimationFrame(animId);
+    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  }
+  updateUI();
+  updateStatusBar();
+}
+
+function processFrame() {
+  if (!detecting) return;
+
+  const targetFps = parseInt(document.getElementById('targetFps').value);
+  const frameInterval = 1000 / targetFps;
+
+  const w = processCanvas.width;
+  const h = processCanvas.height;
+  if (w === 0 || h === 0) {
+    animId = requestAnimationFrame(processFrame);
+    return;
+  }
+
+  processCtx.drawImage(video, 0, 0, w, h);
+  const currentFrame = processCtx.getImageData(0, 0, w, h);
+  const now = performance.now();
+
+  // Store replay frame
+  if (replayBuffer.length >= MAX_REPLAY_FRAMES) replayBuffer.shift();
+  const replayImageData = processCtx.getImageData(0, 0, w, h);
+  replayBuffer.push({ data: replayImageData, time: now });
+
+  if (prevFrame) {
+    const ball = detectBall(prevFrame, currentFrame, w, h);
+
+    overlayCtx.clearRect(0, 0, w, h);
+
+    if (ball) {
+      // Draw detection circle
+      overlayCtx.strokeStyle = '#00ff88';
+      overlayCtx.lineWidth = 3;
+      overlayCtx.beginPath();
+      overlayCtx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+      overlayCtx.stroke();
+
+      // Draw crosshair
+      overlayCtx.strokeStyle = 'rgba(0,255,136,0.5)';
+      overlayCtx.lineWidth = 1;
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(ball.x - ball.radius - 10, ball.y);
+      overlayCtx.lineTo(ball.x + ball.radius + 10, ball.y);
+      overlayCtx.moveTo(ball.x, ball.y - ball.radius - 10);
+      overlayCtx.lineTo(ball.x, ball.y + ball.radius + 10);
+      overlayCtx.stroke();
+
+      if (prevBallPos && prevTime && pixelsPerMeter) {
+        const dx = ball.x - prevBallPos.x;
+        const dy = ball.y - prevBallPos.y;
+        const pixelDist = Math.sqrt(dx * dx + dy * dy);
+        const dt = (now - prevTime) / 1000;
+
+        if (dt > 0 && pixelDist > 5) {
+          const meterDist = pixelDist / pixelsPerMeter;
+          const speed_ms = meterDist / dt;
+          const speed_kmh = speed_ms * 3.6;
+
+          // Filter out unrealistic speeds (> 250 km/h)
+          if (speed_kmh > 2 && speed_kmh < 250) {
+            displaySpeed = speed_kmh;
+            document.getElementById('speedValue').textContent = speed_kmh.toFixed(1);
+
+            // Draw trail
+            overlayCtx.strokeStyle = 'rgba(0,212,255,0.6)';
+            overlayCtx.lineWidth = 2;
+            overlayCtx.setLineDash([4, 4]);
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(prevBallPos.x, prevBallPos.y);
+            overlayCtx.lineTo(ball.x, ball.y);
+            overlayCtx.stroke();
+            overlayCtx.setLineDash([]);
+
+            // Draw speed label
+            overlayCtx.font = 'bold 18px sans-serif';
+            overlayCtx.fillStyle = '#00ff88';
+            overlayCtx.fillText(`${speed_kmh.toFixed(1)} km/h`, ball.x + ball.radius + 10, ball.y - 10);
+
+            // Record if significant movement (> 10 km/h threshold for "a kick")
+            if (speed_kmh > 10) {
+              clearTimeout(speedDecayTimer);
+              lastRecordedSpeed = Math.max(lastRecordedSpeed, speed_kmh);
+
+              speedDecayTimer = setTimeout(() => {
+                if (lastRecordedSpeed > 10) {
+                  recordSpeed(lastRecordedSpeed);
+                  lastRecordedSpeed = 0;
+                }
+              }, 500);
+            }
+          }
+        }
+      }
+
+      prevBallPos = { x: ball.x, y: ball.y };
+      prevTime = now;
+    } else {
+      // No ball detected - gradually decay display
+      if (displaySpeed > 0) {
+        displaySpeed *= 0.9;
+        if (displaySpeed < 1) displaySpeed = 0;
+        document.getElementById('speedValue').textContent = displaySpeed.toFixed(1);
+      }
+      prevBallPos = null;
+      prevTime = null;
+    }
+  }
+
+  prevFrame = currentFrame;
+
+  setTimeout(() => {
+    animId = requestAnimationFrame(processFrame);
+  }, Math.max(0, frameInterval - 5));
+}
+
+function detectBall(prev, curr, w, h) {
+  const sensitivity = parseInt(document.getElementById('sensitivity').value);
+  const minArea = parseInt(document.getElementById('minArea').value);
+  const colorMode = document.getElementById('colorMode').value;
+
+  const pd = prev.data;
+  const cd = curr.data;
+
+  // Downscale for performance: process every 2nd pixel
+  const step = 2;
+  const gridW = Math.ceil(w / step);
+  const gridH = Math.ceil(h / step);
+  const diffMap = new Uint8Array(gridW * gridH);
+
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      const x = gx * step;
+      const y = gy * step;
+      const i = (y * w + x) * 4;
+
+      const dr = Math.abs(cd[i] - pd[i]);
+      const dg = Math.abs(cd[i + 1] - pd[i + 1]);
+      const db = Math.abs(cd[i + 2] - pd[i + 2]);
+      const diff = (dr + dg + db) / 3;
+
+      if (diff > sensitivity) {
+        // Apply color filter
+        if (colorMode === 'none') {
+          diffMap[gy * gridW + gx] = 1;
+        } else {
+          const r = cd[i], g = cd[i + 1], b = cd[i + 2];
+          if (colorMode === 'white' && r > 160 && g > 160 && b > 160) {
+            diffMap[gy * gridW + gx] = 1;
+          } else if (colorMode === 'yellow' && r > 180 && g > 150 && b < 100) {
+            diffMap[gy * gridW + gx] = 1;
+          } else if (colorMode === 'orange' && r > 180 && g > 80 && g < 160 && b < 80) {
+            diffMap[gy * gridW + gx] = 1;
+          }
+        }
+      }
+    }
+  }
+
+  // Simple connected component / blob detection
+  const visited = new Uint8Array(gridW * gridH);
+  let bestBlob = null;
+  let bestSize = 0;
+
+  for (let gy = 0; gy < gridH; gy++) {
+    for (let gx = 0; gx < gridW; gx++) {
+      const idx = gy * gridW + gx;
+      if (diffMap[idx] && !visited[idx]) {
+        // BFS flood fill
+        const queue = [{ x: gx, y: gy }];
+        visited[idx] = 1;
+        let sumX = 0, sumY = 0, count = 0;
+        let minX = gx, maxX = gx, minY = gy, maxY = gy;
+
+        while (queue.length > 0) {
+          const p = queue.shift();
+          sumX += p.x;
+          sumY += p.y;
+          count++;
+          minX = Math.min(minX, p.x);
+          maxX = Math.max(maxX, p.x);
+          minY = Math.min(minY, p.y);
+          maxY = Math.max(maxY, p.y);
+
+          // 4-connected neighbors
+          const neighbors = [
+            { x: p.x - 1, y: p.y }, { x: p.x + 1, y: p.y },
+            { x: p.x, y: p.y - 1 }, { x: p.x, y: p.y + 1 }
+          ];
+          for (const n of neighbors) {
+            if (n.x >= 0 && n.x < gridW && n.y >= 0 && n.y < gridH) {
+              const ni = n.y * gridW + n.x;
+              if (diffMap[ni] && !visited[ni]) {
+                visited[ni] = 1;
+                queue.push(n);
+              }
+            }
+          }
+        }
+
+        const area = count * step * step;
+        if (area >= minArea && area > bestSize) {
+          // Check aspect ratio (ball should be roughly circular)
+          const bw = (maxX - minX + 1) * step;
+          const bh = (maxY - minY + 1) * step;
+          const aspect = bw / (bh || 1);
+          if (aspect > 0.3 && aspect < 3.0) {
+            bestBlob = {
+              x: (sumX / count) * step,
+              y: (sumY / count) * step,
+              radius: Math.sqrt(area / Math.PI),
+              area: area
+            };
+            bestSize = area;
+          }
+        }
+      }
+    }
+  }
+
+  return bestBlob;
+}
+
+// ===== Status Bar =====
+function updateStatusBar() {
+  const camDot = document.getElementById('camDot');
+  const calibDot = document.getElementById('calibDot');
+  const detectDot = document.getElementById('detectDot');
+
+  camDot.className = 'status-dot ' + (cameraOn ? 'dot-green' : 'dot-red');
+  calibDot.className = 'status-dot ' + (pixelsPerMeter ? 'dot-green' : 'dot-yellow');
+  detectDot.className = 'status-dot ' + (detecting ? 'dot-green' : 'dot-red');
+
+  document.getElementById('camStatus').textContent = cameraOn ? t('camOn') : t('camWait');
+  document.getElementById('calibStatus').textContent = pixelsPerMeter ? t('calibDone') : t('calibNone');
+  document.getElementById('detectStatus').textContent = detecting ? t('detectOn') : t('detectWait');
+}
+
+// ===== History =====
+function recordSpeed(speed) {
+  const record = {
+    speed: parseFloat(speed.toFixed(1)),
+    time: new Date().toISOString(),
+    display: new Date().toLocaleTimeString()
+  };
+  history.unshift(record);
+  if (history.length > 100) history.pop();
+  try { localStorage.setItem('soccerSpeedHistory', JSON.stringify(history)); } catch(e) {}
+  renderHistory();
+  showToast(t('toast_record') + ` ${record.speed} km/h`);
+
+  // Update replay slider
+  document.getElementById('replayPlayBtn').disabled = false;
+  document.getElementById('replaySlider').disabled = false;
+  document.getElementById('replaySlider').max = Math.max(0, replayBuffer.length - 1);
+}
+
+function clearHistory() {
+  history = [];
+  try { localStorage.removeItem('soccerSpeedHistory'); } catch(e) {}
+  renderHistory();
+  showToast(t('toast_cleared'));
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  const speeds = history.map(h => h.speed);
+
+  if (speeds.length === 0) {
+    document.getElementById('statMax').textContent = '-';
+    document.getElementById('statAvg').textContent = '-';
+    document.getElementById('statCount').textContent = '0';
+    list.innerHTML = `<p style="text-align:center;color:#666;padding:20px">${t('noRecords')}</p>`;
+    return;
+  }
+
+  const max = Math.max(...speeds);
+  const avg = speeds.reduce((a, b) => a + b, 0) / speeds.length;
+
+  document.getElementById('statMax').textContent = max.toFixed(1);
+  document.getElementById('statAvg').textContent = avg.toFixed(1);
+  document.getElementById('statCount').textContent = speeds.length;
+
+  list.innerHTML = history.slice(0, 30).map((h, i) => `
+    <div class="history-item">
+      <div>
+        <span class="history-speed">${h.speed} km/h</span>
+        <span style="color:#666;font-size:12px;margin-left:8px">#${i + 1}</span>
+      </div>
+      <div class="history-time">${h.display || new Date(h.time).toLocaleTimeString()}</div>
+    </div>
+  `).join('');
+}
+
+// ===== Replay =====
+function playReplay() {
+  if (replayBuffer.length < 2) return;
+  if (replayPlaying) {
+    replayPlaying = false;
+    document.getElementById('replayPlayBtn').textContent = '▶';
+    return;
+  }
+
+  replayPlaying = true;
+  document.getElementById('replayPlayBtn').textContent = '⏸';
+
+  const replayCanvas2 = document.getElementById('replayCanvas');
+  const rCtx = replayCanvas2.getContext('2d');
+  replayCanvas2.width = processCanvas.width;
+  replayCanvas2.height = processCanvas.height;
+
+  replayIdx = 0;
+  const slider = document.getElementById('replaySlider');
+  slider.max = replayBuffer.length - 1;
+
+  const speedFactor = parseInt(document.getElementById('replaySpeed').value) / 100;
+
+  function drawReplayFrame() {
+    if (!replayPlaying || replayIdx >= replayBuffer.length) {
+      replayPlaying = false;
+      document.getElementById('replayPlayBtn').textContent = '▶';
+      return;
+    }
+
+    rCtx.putImageData(replayBuffer[replayIdx].data, 0, 0);
+    slider.value = replayIdx;
+
+    // Draw frame counter
+    rCtx.fillStyle = 'rgba(0,0,0,0.6)';
+    rCtx.fillRect(10, 10, 200, 30);
+    rCtx.font = 'bold 16px sans-serif';
+    rCtx.fillStyle = '#fff';
+    rCtx.fillText(`Frame ${replayIdx + 1}/${replayBuffer.length} (x${speedFactor.toFixed(2)})`, 16, 32);
+
+    replayIdx++;
+
+    const baseDelay = 33; // ~30fps base
+    setTimeout(() => requestAnimationFrame(drawReplayFrame), baseDelay / speedFactor);
+  }
+
+  drawReplayFrame();
+}
+
+// Manual slider scrub
+document.getElementById('replaySlider').addEventListener('input', function() {
+  if (replayBuffer.length === 0) return;
+  const idx = parseInt(this.value);
+  if (idx < replayBuffer.length) {
+    const replayCanvas2 = document.getElementById('replayCanvas');
+    const rCtx = replayCanvas2.getContext('2d');
+    replayCanvas2.width = processCanvas.width;
+    replayCanvas2.height = processCanvas.height;
+    rCtx.putImageData(replayBuffer[idx].data, 0, 0);
+  }
+});
+
+document.getElementById('replaySpeed').addEventListener('input', function() {
+  const val = parseInt(this.value);
+  document.getElementById('replaySpeedLabel').textContent = (val / 100).toFixed(2);
+});
+
+// ===== Tabs =====
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[data-tab="${name}"]`).classList.add('active');
+  document.getElementById(`content-${name}`).classList.add('active');
+}
+
+// ===== Sliders =====
+document.getElementById('sensitivity').addEventListener('input', function() {
+  document.getElementById('sensValue').textContent = this.value;
+});
+document.getElementById('minArea').addEventListener('input', function() {
+  document.getElementById('minAreaValue').textContent = this.value;
+});
+document.getElementById('targetFps').addEventListener('input', function() {
+  document.getElementById('fpsValue').textContent = this.value;
+});
+
+// ===== Toast =====
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+// ===== Init =====
+renderHistory();
+updateStatusBar();
+</script>
+</body>
+</html>
